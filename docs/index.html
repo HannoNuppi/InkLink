@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111522">
+  <meta name="description" content="InkLink – privater Splatoon-LAN-Client mit Custom Play und Lorebook.">
+  <title>InkLink — Play together, stay in the same lobby</title>
+  <link rel="icon" href="assets/inklink-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script defer src="assets/site.js"></script>
+</head>
+<body>
+  <div class="page-noise" aria-hidden="true"></div>
+  <header class="topbar wrap">
+    <a class="brand" href="#" aria-label="InkLink Startseite">
+      <span class="brand-mark"><span></span><span></span><span></span></span>
+      <span>INK<span class="brand-accent">LINK</span></span>
+    </a>
+    <nav class="nav">
+      <a href="#features">Features</a>
+      <a href="#setup">Voraussetzungen</a>
+      <a href="https://github.com/HannoNuppi/InkLink" target="_blank" rel="noreferrer">GitHub ↗</a>
+    </nav>
+    <a class="nav-download" href="#download">Download <span>↘</span></a>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="live-dot"></span> COMMUNITY CLIENT · WINDOWS</div>
+        <h1>Dein Squad.<br><em>Eine Lobby.</em></h1>
+        <p class="hero-text">InkLink verbindet ein privates Custom-Play-Netzwerk mit einem kleinen Splatoon-Lore-Archiv. Für Freundesrunden, Tests und alle, die tiefer in die Welt eintauchen möchten.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" id="hero-download" href="https://github.com/HannoNuppi/InkLink/releases" target="_blank" rel="noreferrer">
+            <span class="button-icon">↓</span><span id="hero-download-label">Windows-Version ansehen</span>
+          </a>
+          <a class="button button-ghost" href="https://github.com/HannoNuppi/InkLink" target="_blank" rel="noreferrer">Quellcode ansehen <span>↗</span></a>
+        </div>
+        <div class="hero-meta">
+          <span><b class="meta-dot lime"></b> Kostenloses Fan-Projekt</span>
+          <span><b class="meta-dot aqua"></b> Windows 10 / 11</span>
+          <span><b class="meta-dot pink"></b> Open Source</span>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-label="InkLink App Vorschau">
+        <div class="orbit orbit-one"></div>
+        <div class="orbit orbit-two"></div>
+        <div class="float-tag tag-top">INK BATTLE / PRIVATE</div>
+        <div class="app-window">
+          <div class="window-bar">
+            <div class="window-dots"><i></i><i></i><i></i></div>
+            <span>INKLINK <small>0.2 PREVIEW</small></span>
+            <span class="window-status"><b></b> ONLINE</span>
+          </div>
+          <div class="app-head">
+            <div>
+              <small>YOUR SPLATOON HUB</small>
+              <h2>Make some waves.</h2>
+            </div>
+            <div class="squid-stamp">INK<br><b>↗</b></div>
+          </div>
+          <div class="app-tabs"><span class="selected">CUSTOM PLAY</span><span>LOREBOOK</span></div>
+          <div class="lobby-card">
+            <div class="card-top"><span>PRIVATE SESSION</span><span class="pill"><b></b> READY</span></div>
+            <div class="lobby-code">INK2-••••-••••</div>
+            <div class="lobby-bottom"><span>SESSION CODE</span><span>▣ COPY</span></div>
+          </div>
+          <div class="app-bottom">
+            <div class="mini-player"><span class="player-avatar">✦</span><span><b>YOUR SQUAD</b><small>Encrypted bridge preview</small></span></div>
+            <span class="player-count">01 / 08</span>
+          </div>
+        </div>
+        <div class="float-tag tag-bottom">LOREBOOK // ARCHIVE ACCESS</div>
+        <div class="hero-spark spark-a">✳</div>
+        <div class="hero-spark spark-b">✦</div>
+      </div>
+    </section>
+
+    <section class="ticker" aria-label="InkLink Bereiche">
+      <div class="ticker-track">
+        <span>CUSTOM PLAY</span><b>✳</b><span>LOREBOOK</span><b>✳</b><span>PRIVATE SESSIONS</span><b>✳</b><span>SPLATOON ARCHIVE</span><b>✳</b><span>CUSTOM PLAY</span><b>✳</b><span>LOREBOOK</span><b>✳</b>
+      </div>
+    </section>
+
+    <section class="section wrap" id="features">
+      <div class="section-heading">
+        <div><div class="eyebrow">TWO SIDES. ONE CLIENT.</div><h2>Alles an seinem <em>Platz.</em></h2></div>
+        <p>InkLink bleibt ein PC-Client. Die zwei Hauptbereiche haben unterschiedliche Aufgaben und können unabhängig voneinander wachsen.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card feature-play">
+          <div class="feature-kicker">01 / PLAY TOGETHER</div>
+          <div class="feature-icon icon-play">↗</div>
+          <h3>Custom Play</h3>
+          <p>Erstelle eine private Session, teile deinen Code und verbinde die PCs deiner Freunde über einen verschlüsselten UDP-Frame-Relay-Prototyp.</p>
+          <div class="feature-tags"><span>HOST / JOIN</span><span>SESSION CODE</span><span>LAN BRIDGE</span></div>
+          <div class="feature-graphic"><div class="node node-a">HOST</div><div class="node-line"></div><div class="node node-b">YOU</div><div class="node-line"></div><div class="node node-c">SQUAD</div></div>
+        </article>
+        <article class="feature-card feature-lore">
+          <div class="feature-kicker">02 / EXPLORE THE LORE</div>
+          <div class="feature-icon icon-lore">▤</div>
+          <h3>Lorebook</h3>
+          <p>Eine sortierte Sammlung mit Sunken Scrolls, Raiders Briny Scrolls, Marina-Chat-Sessions und den Alterna Logs. Vorschauen kommen aus Online-Quellen.</p>
+          <div class="feature-tags"><span>SUNKEN SCROLLS</span><span>BRINY SCROLLS</span><span>CHAT LOGS</span></div>
+          <div class="lore-stack"><div class="lore-sheet sheet-one">ARCHIVE 01</div><div class="lore-sheet sheet-two">ALTERN A</div><div class="lore-sheet sheet-three">DEEP SEA</div></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="download-band" id="download">
+      <div class="wrap download-inner">
+        <div class="download-copy">
+          <div class="eyebrow"><span class="live-dot"></span> GET IN THE GAME</div>
+          <h2>Ready to<br><em>connect?</em></h2>
+          <p>Hol dir den Windows-Build und entdecke die ersten Funktionen von InkLink.</p>
+          <div class="download-actions">
+            <a class="button button-primary button-large" id="download-button" href="https://github.com/HannoNuppi/InkLink/releases" target="_blank" rel="noreferrer">
+              <span class="button-icon">↓</span><span id="download-label">Zu den Downloads</span>
+            </a>
+            <span class="download-note" id="release-note">Suche nach dem neuesten Build …</span>
+          </div>
+        </div>
+        <div class="download-art">
+          <div class="download-ring"></div>
+          <div class="download-disc"><div class="disc-inner"><span>INK</span><b>LINK</b><small>PLAYER CONNECTED</small></div></div>
+          <div class="download-chip chip-one">WINDOWS / x64</div>
+          <div class="download-chip chip-two">VERSION 0.2</div>
+          <div class="download-star">✳</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap setup-section" id="setup">
+      <div class="section-heading">
+        <div><div class="eyebrow">BEFORE YOU CONNECT</div><h2>Ein paar Dinge<br><em>vorher wissen.</em></h2></div>
+        <p>Der LAN-Bridge-Teil ist aktuell ein technischer Prototyp. Diese Voraussetzungen sind wichtig, damit du weißt, was bereits geht und was noch getestet werden muss.</p>
+      </div>
+      <div class="setup-grid">
+        <article class="setup-item"><span class="setup-number">01</span><h3>Windows + Npcap</h3><p>Windows 10/11, ein aktueller x64-Build und Npcap für das Erfassen und Einspeisen der Ethernet-Frames. Administratorrechte können erforderlich sein.</p><a href="https://npcap.com/" target="_blank" rel="noreferrer">Npcap-Projektseite ↗</a></article>
+        <article class="setup-item"><span class="setup-number">02</span><h3>Eigener Switch-Port</h3><p>Jeder PC braucht einen separaten Ethernet-Adapter, der direkt mit der Switch verbunden ist. Der normale Heimnetzwerk-Adapter darf nicht ausgewählt werden.</p></article>
+        <article class="setup-item"><span class="setup-number">03</span><h3>Host erreichbar machen</h3><p>Für Freunde an anderen Standorten müssen am Host-Router TCP 47620 und UDP 47621 zum Host-PC weitergeleitet werden. CGNAT kann das verhindern.</p></article>
+      </div>
+      <div class="prototype-note"><span class="note-icon">!</span><p><b>Wichtig:</b> Die Bridge leitet ARP- und UDP-Frames unverändert weiter. Ein echter Splatoon-3-Test mit mehreren Konsolen steht noch aus. Bitte nur auf einem isolierten Switch-Netzwerk testen — nicht auf dem normalen Heimnetz.</p></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <a class="brand" href="#"><span class="brand-mark"><span></span><span></span><span></span></span><span>INK<span class="brand-accent">LINK</span></span></a>
+      <p>Ein Community-Projekt. Nicht mit Nintendo verbunden.</p>
+      <div><a href="https://github.com/HannoNuppi/InkLink" target="_blank" rel="noreferrer">GitHub</a><a href="https://github.com/HannoNuppi/InkLink/issues" target="_blank" rel="noreferrer">Support / Issues</a></div>
+    </div>
+  </footer>
+</body>
+</html>
