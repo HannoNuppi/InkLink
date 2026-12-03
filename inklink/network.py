@@ -10,6 +10,7 @@ from typing import Callable
 
 
 PORT = 47620
+BRIDGE_PORT = 47621
 MAX_PLAYERS = 8
 
 
@@ -28,24 +29,26 @@ def detect_lan_ip() -> str:
     return "127.0.0.1"
 
 
-def make_session_code(host: str, port: int, token: str) -> str:
-    return f"INK1-{host}-{port}-{token}"
+def make_session_code(host: str, port: int, bridge_port: int, token: str) -> str:
+    return f"INK2-{host}-{port}-{bridge_port}-{token}"
 
 
-def parse_session_code(code: str) -> tuple[str, int, str]:
+def parse_session_code(code: str) -> tuple[str, int, int, str]:
     normalized = code.strip().upper().replace(" ", "")
-    match = re.fullmatch(r"INK1-(\d{1,3}(?:\.\d{1,3}){3})-(\d{1,5})-([A-Z0-9]{6,20})", normalized)
+    match = re.fullmatch(
+        r"INK2-([A-Z0-9.-]{1,253})-(\d{1,5})-(\d{1,5})-([A-F0-9]{32})",
+        normalized,
+    )
     if not match:
-        raise ValueError("Invalid InkLink code. Expected INK1-IP-PORT-TOKEN.")
-    host, port_text, token = match.groups()
-    try:
-        socket.inet_aton(host)
-    except OSError as exc:
-        raise ValueError("The IP address in this code is invalid.") from exc
+        raise ValueError("Invalid InkLink code. Expected INK2-HOST-TCPPORT-UDPPORT-32HEX.")
+    host, port_text, bridge_port_text, token = match.groups()
+    if host.startswith(".") or host.endswith(".") or ".." in host:
+        raise ValueError("The host address in this code is invalid.")
     port = int(port_text)
-    if not 1 <= port <= 65535:
-        raise ValueError("The port in this code is invalid.")
-    return host, port, token
+    bridge_port = int(bridge_port_text)
+    if not 1 <= port <= 65535 or not 1 <= bridge_port <= 65535:
+        raise ValueError("A port in this code is outside the valid range.")
+    return host, port, bridge_port, token
 
 
 @dataclass(frozen=True)
@@ -83,7 +86,7 @@ class SessionServer:
         self._socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self._socket.bind(("0.0.0.0", self.port))
         self.port = int(self._socket.getsockname()[1])
-        self.code = make_session_code(self.host, self.port, self.token)
+        self.code = make_session_code(self.host, self.port, self.bridge_port, self.token)
         self._socket.listen(MAX_PLAYERS)
         self._socket.settimeout(0.5)
         self._stop.clear()
@@ -181,7 +184,7 @@ class SessionClient:
         on_error: Callable[[str], None],
         on_disconnected: Callable[[], None] | None = None,
     ) -> None:
-        self.host, self.port, self.token = parse_session_code(code)
+        self.host, self.port, self.bridge_port, self.token = parse_session_code(code)
         self.player_name = player_name.strip() or "Guest"
         self._on_connected = on_connected
         self._on_error = on_error
