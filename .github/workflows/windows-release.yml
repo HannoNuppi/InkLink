@@ -64,6 +64,17 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Publish preview release
+        if: github.ref_type == 'branch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: preview-${{ github.run_number }}
+          name: InkLink Preview #${{ github.run_number }}
+          prerelease: true
+          generate_release_notes: true
+          files: dist/InkLink-windows-x64.zip
+          fail_on_unmatched_files: true
+
       - name: Publish version release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
