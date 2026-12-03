@@ -70,6 +70,6 @@ The Windows build is published on the [InkLink website](https://hannonuppi.githu
 - InkLink does not deliberately inspect or modify Splatoon packet contents.
 - The tunnel is not a general-purpose VPN and is not designed to carry arbitrary TCP traffic.
 - Do not use the bridge with a normal household LAN interface. It can expose local ARP/UDP traffic on the selected interface to every person with the session code.
-- The current control-channel lobby uses a short TCP handshake; the frame tunnel itself uses authenticated encryption.
+- The TCP lobby control channel uses a fresh HMAC-SHA256 challenge-response; the session token is never sent over TCP. UDP bridge frames use AES-GCM authentication and encryption.
 
 InkLink is not affiliated with Nintendo or Inkipedia. Splatoon names, game assets and associated rights belong to their respective owners. Images are loaded from Inkipedia's servers, subject to the source site's terms and rights.
