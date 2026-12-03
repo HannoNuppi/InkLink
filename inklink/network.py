@@ -58,19 +58,23 @@ class Player:
 
 
 class SessionServer:
-    """Small lobby handshake server. It does not relay game packets."""
+    """TCP lobby coordinator paired with the encrypted UDP frame relay."""
 
     def __init__(
         self,
         player_name: str,
         on_players: Callable[[list[Player]], None] | None = None,
         on_error: Callable[[str], None] | None = None,
+        advertised_host: str | None = None,
     ) -> None:
         self.player_name = player_name.strip() or "Host"
-        self.host = detect_lan_ip()
+        self.host = (advertised_host or "").strip() or detect_lan_ip()
+        if not re.fullmatch(r"[A-Za-z0-9.-]{1,253}", self.host):
+            raise ValueError("Enter a public IPv4 address, private IPv4 address, or DNS hostname.")
         self.port = PORT
-        self.token = secrets.token_hex(5).upper()
-        self.code = make_session_code(self.host, self.port, self.token)
+        self.bridge_port = BRIDGE_PORT
+        self.token = secrets.token_hex(16).upper()
+        self.code = make_session_code(self.host, self.port, self.bridge_port, self.token)
         self._stop = threading.Event()
         self._socket: socket.socket | None = None
         self._thread: threading.Thread | None = None
