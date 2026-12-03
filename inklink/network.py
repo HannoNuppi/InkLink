@@ -82,6 +82,8 @@ class SessionServer:
         self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self._socket.bind(("0.0.0.0", self.port))
+        self.port = int(self._socket.getsockname()[1])
+        self.code = make_session_code(self.host, self.port, self.token)
         self._socket.listen(MAX_PLAYERS)
         self._socket.settimeout(0.5)
         self._stop.clear()
@@ -90,7 +92,7 @@ class SessionServer:
 
     def _emit_players(self) -> None:
         with self._lock:
-            players = [Player(self.player_name, self.host)] + list(self._players.values())
+            players = [] if self._stop.is_set() else [Player(self.player_name, self.host)] + list(self._players.values())
         self._on_players(players)
 
     def _serve(self) -> None:
