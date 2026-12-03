@@ -796,7 +796,7 @@ class MainWindow(QMainWindow):
         brand_row.addSpacing(10)
         brand_row.addWidget(tagline)
         brand_row.addStretch(1)
-        version = QLabel("PROTOTYPE 0.1.0")
+        version = QLabel("PREVIEW 0.2.0")
         version.setObjectName("muted")
         brand_row.addWidget(version)
         layout.addLayout(brand_row)
