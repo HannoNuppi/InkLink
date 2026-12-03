@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import re
 import secrets
@@ -49,6 +51,16 @@ def parse_session_code(code: str) -> tuple[str, int, int, str]:
     if not 1 <= port <= 65535 or not 1 <= bridge_port <= 65535:
         raise ValueError("A port in this code is outside the valid range.")
     return host, port, bridge_port, token
+
+
+def _tcp_auth_proof(token: str, challenge: str, player_name: str) -> str:
+    """Prove session-code possession without sending the token over the TCP control channel."""
+    try:
+        secret = bytes.fromhex(token)
+    except ValueError as exc:
+        raise ValueError("The session token is malformed.") from exc
+    message = f"InkLink:tcp-auth:v1:{challenge}:{player_name}".encode("utf-8")
+    return hmac.new(secret, message, hashlib.sha256).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -124,9 +136,17 @@ class SessionServer:
             stream = connection.makefile("rwb")
             raw = stream.readline(4096)
             request = json.loads(raw.decode("utf-8")) if raw else {}
-            supplied = str(request.get("token", ""))
-            if not secrets.compare_digest(supplied, self.token):
-                stream.write(b'{"ok":false,"error":"Invalid session token"}\n')
+            name = str(request.get("name", "Guest"))[:24].strip() or "Guest"
+            challenge = secrets.token_hex(16).upper()
+            stream.write(json.dumps({"challenge": challenge}).encode("utf-8") + b"\n")
+            stream.flush()
+
+            auth_raw = stream.readline(4096)
+            auth = json.loads(auth_raw.decode("utf-8")) if auth_raw else {}
+            supplied = str(auth.get("proof", ""))
+            expected = _tcp_auth_proof(self.token, challenge, name)
+            if not secrets.compare_digest(supplied, expected):
+                stream.write(b'{"ok":false,"error":"Session authentication failed"}\n')
                 stream.flush()
                 return
             with self._lock:
@@ -134,7 +154,6 @@ class SessionServer:
                     stream.write(b'{"ok":false,"error":"Lobby is full"}\n')
                     stream.flush()
                     return
-            name = str(request.get("name", "Guest"))[:24].strip() or "Guest"
             connection.settimeout(1.0)
             with self._lock:
                 self._players[connection] = Player(name, address[0])
@@ -206,9 +225,17 @@ class SessionClient:
         try:
             connection.settimeout(8.0)
             connection.connect((self.host, self.port))
-            request = json.dumps({"token": self.token, "name": self.player_name})
+            request = json.dumps({"name": self.player_name})
             connection.sendall(request.encode("utf-8") + b"\n")
-            stream = connection.makefile("rb")
+            stream = connection.makefile("rwb")
+            challenge_line = stream.readline(4096)
+            challenge_payload = json.loads(challenge_line.decode("utf-8")) if challenge_line else {}
+            challenge = str(challenge_payload.get("challenge", ""))
+            if not re.fullmatch(r"[A-F0-9]{32}", challenge):
+                raise RuntimeError("The host did not provide a valid authentication challenge.")
+            proof = _tcp_auth_proof(self.token, challenge, self.player_name)
+            stream.write(json.dumps({"proof": proof}).encode("utf-8") + b"\n")
+            stream.flush()
             line = stream.readline(4096)
             reply = json.loads(line.decode("utf-8")) if line else {}
             if not reply.get("ok"):
