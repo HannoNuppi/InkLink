@@ -2,8 +2,10 @@ name: Windows build
 
 on:
   push:
-    branches: [main]
-    tags: ["v*"]
+    branches:
+      - main
+    tags:
+      - "v*"
   workflow_dispatch:
 
 permissions:
@@ -11,22 +13,27 @@ permissions:
 
 jobs:
   build:
+    name: Build InkLink for Windows x64
     runs-on: windows-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: requirements.txt
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pyinstaller
+
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+
       - name: Build Windows application
         run: >
           python -m PyInstaller --noconfirm --clean --windowed
@@ -35,6 +42,7 @@ jobs:
           --collect-all scapy
           --collect-all cryptography
           main.py
+
       - name: Add setup notes
         shell: pwsh
         run: |
@@ -46,13 +54,20 @@ jobs:
           The packet bridge is experimental and has not yet been validated with multiple Switch consoles.
           "@ | Set-Content dist/InkLink/READ-ME-FIRST.txt
           Compress-Archive -Path dist/InkLink/* -DestinationPath dist/InkLink-windows-x64.zip -Force
-      - name: Publish download
+
+      - name: Upload preview build
+        if: github.ref_type == 'branch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: InkLink-windows-x64
+          path: dist/InkLink-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish version release
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('preview-{0}', github.run_number) }}
-          name: ${{ github.ref_type == 'tag' && format('InkLink {0}', github.ref_name) || format('InkLink Preview #{0}', github.run_number) }}
-          prerelease: ${{ github.ref_type != 'tag' }}
-          draft: false
           generate_release_notes: true
           files: dist/InkLink-windows-x64.zip
           fail_on_unmatched_files: true
