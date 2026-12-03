@@ -34,6 +34,12 @@ The Raiders index is marked as under construction by Inkipedia, so its entries a
 
 The launcher creates a virtual environment and installs the listed dependencies on first start.
 
+## Run the tests
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
 ## Notes
 
 - The host and joining PCs must be able to reach each other on TCP port `47620` for the prototype lobby handshake.
