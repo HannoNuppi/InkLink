@@ -1,0 +1,58 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Build Windows application
+        run: >
+          python -m PyInstaller --noconfirm --clean --windowed
+          --name InkLink
+          --collect-all PySide6
+          --collect-all scapy
+          --collect-all cryptography
+          main.py
+      - name: Add setup notes
+        shell: pwsh
+        run: |
+          Copy-Item README.md dist/InkLink/README.txt
+          @"
+          InkLink 0.2.0 preview
+          Windows 10/11 x64
+          Npcap must be installed separately from https://npcap.com/.
+          The packet bridge is experimental and has not yet been validated with multiple Switch consoles.
+          "@ | Set-Content dist/InkLink/READ-ME-FIRST.txt
+          Compress-Archive -Path dist/InkLink/* -DestinationPath dist/InkLink-windows-x64.zip -Force
+      - name: Publish download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('preview-{0}', github.run_number) }}
+          name: ${{ github.ref_type == 'tag' && format('InkLink {0}', github.ref_name) || format('InkLink Preview #{0}', github.run_number) }}
+          prerelease: ${{ github.ref_type != 'tag' }}
+          draft: false
+          generate_release_notes: true
+          files: dist/InkLink-windows-x64.zip
+          fail_on_unmatched_files: true
