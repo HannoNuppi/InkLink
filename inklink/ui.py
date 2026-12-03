@@ -390,7 +390,10 @@ class CustomPlayPage(QWidget):
         self._set_status("NOT CONNECTED")
 
     def _lost_connection(self) -> None:
+        self._stop_bridge()
         self.client = None
+        self._bridge_target = None
+        self.bridge_button.setEnabled(False)
         self.join_button.setEnabled(True)
         self.leave_button.setEnabled(False)
         self._set_status("CONNECTION CLOSED")
