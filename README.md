@@ -15,6 +15,8 @@ This is a **transport prototype**, not a verified Splatoon 3 online/LAN solution
 
 ## Network requirements and limitations
 
+**Compatibility caveat:** Nintendo's documented Splatoon 3 LAN setup requires every console to be connected to the same shared wired router. InkLink is an experimental attempt to extend the local ARP/UDP network across the PCs; it is not an officially supported Nintendo setup and has not been proven to make remote Splatoon lobbies or matches work. A successful InkLink tunnel connection only proves the PC transport path, not game compatibility.
+
 - Windows 10/11, Python 3.10+ for source runs.
 - Npcap installed on each PC; packet capture/injection may require running InkLink as administrator.
 - Each PC needs a dedicated Ethernet adapter connected to its local Switch (a spare built-in port or USB Ethernet adapter). Keep the PC's normal internet connection on a separate adapter, such as Wi-Fi.
