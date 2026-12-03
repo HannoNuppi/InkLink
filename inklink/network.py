@@ -208,7 +208,7 @@ class SessionClient:
         on_disconnected: Callable[[], None] | None = None,
     ) -> None:
         self.host, self.port, self.bridge_port, self.token = parse_session_code(code)
-        self.player_name = player_name.strip() or "Guest"
+        self.player_name = (player_name.strip() or "Guest")[:24]
         self._on_connected = on_connected
         self._on_error = on_error
         self._on_disconnected = on_disconnected or (lambda: None)
