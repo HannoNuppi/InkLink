@@ -170,6 +170,14 @@ class BridgeRelay:
                 self._send_ack(address, count)
                 continue
 
+            if message_type == b"B":
+                with self._lock:
+                    self._peers.pop(peer_id, None)
+                    self._replay.pop(peer_id, None)
+                    count = len(self._peers)
+                self.on_status(f"{count} packet-bridge peer(s) connected")
+                continue
+
             if message_type != b"D" or len(body) < 9:
                 continue
             sequence = int.from_bytes(body[1:9], "big")
@@ -452,6 +460,10 @@ class BridgePeer:
             self._sniffer = None
 
     def stop(self) -> None:
+        try:
+            self._send_body(b"B")
+        except OSError:
+            pass
         self._stop.set()
         self._stop_sniffer()
         if self._socket:
