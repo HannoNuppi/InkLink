@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
     QHBoxLayout,
+    QComboBox,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -22,8 +23,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .bridge import BridgePeer, BridgeRelay, list_capture_interfaces
 from .catalog import COLLECTIONS, Collection
-from .network import Player, SessionClient, SessionServer
+from .network import Player, SessionClient, SessionServer, detect_lan_ip
 from .wiki import fetch_collection, fetch_image_bytes
 
 
@@ -99,6 +101,7 @@ class NetworkSignals(QObject):
     error = Signal(str)
     connected = Signal(object)
     disconnected = Signal()
+    bridge_status = Signal(str)
 
 
 class CustomPlayPage(QWidget):
@@ -107,12 +110,16 @@ class CustomPlayPage(QWidget):
         self.signals = NetworkSignals()
         self.server: SessionServer | None = None
         self.client: SessionClient | None = None
+        self.bridge_relay: BridgeRelay | None = None
+        self.bridge_peer: BridgePeer | None = None
+        self._bridge_target: tuple[str, int, str] | None = None
         self._build_ui()
         self.signals.players.connect(self._show_players)
         self.signals.status.connect(self._set_status)
         self.signals.error.connect(self._show_error)
         self.signals.connected.connect(self._joined)
         self.signals.disconnected.connect(self._lost_connection)
+        self.signals.bridge_status.connect(self._set_bridge_status)
 
     def _build_ui(self) -> None:
         outer = QVBoxLayout(self)
@@ -140,14 +147,49 @@ class CustomPlayPage(QWidget):
         outer.addLayout(header)
 
         warning = QLabel(
-            "LOBBY PROTOTYPE · This exchanges lobby presence only; it does not yet tunnel Splatoon game traffic. "
-            "Private-IP codes require the same LAN or a private VPN."
+            "PRIVATE LOBBY BRIDGE · This tunnels ARP and UDP frames unchanged from one dedicated Switch-facing "
+            "Ethernet adapter. Npcap and administrator rights are required. Do not select your normal home-LAN adapter."
         )
         warning.setWordWrap(True)
         warning.setStyleSheet(
             "background:#292719; color:#e7d99a; border:1px solid #554b27; padding:12px; border-radius:9px;"
         )
         outer.addWidget(warning)
+
+        bridge_panel = QFrame()
+        bridge_panel.setObjectName("panel")
+        bridge_layout = QHBoxLayout(bridge_panel)
+        bridge_layout.setContentsMargins(14, 10, 14, 10)
+        bridge_controls = QVBoxLayout()
+        bridge_label = QLabel("SWITCH-FACING ETHERNET ADAPTER")
+        bridge_label.setObjectName("eyebrow")
+        self.adapter_combo = QComboBox()
+        self.adapter_combo.setMinimumWidth(300)
+        self.adapter_combo.setPlaceholderText("Select a dedicated adapter…")
+        self.refresh_adapters_button = QPushButton("Refresh")
+        self.refresh_adapters_button.setObjectName("quiet")
+        self.refresh_adapters_button.clicked.connect(self._refresh_adapters)
+        bridge_controls.addWidget(bridge_label)
+        bridge_controls.addWidget(self.adapter_combo)
+        bridge_layout.addLayout(bridge_controls, 1)
+        bridge_layout.addWidget(self.refresh_adapters_button)
+        bridge_actions = QVBoxLayout()
+        self.bridge_button = QPushButton("Start packet bridge")
+        self.bridge_button.setObjectName("primary")
+        self.bridge_button.setEnabled(False)
+        self.bridge_button.clicked.connect(self._start_bridge)
+        self.bridge_stop_button = QPushButton("Stop bridge")
+        self.bridge_stop_button.setEnabled(False)
+        self.bridge_stop_button.clicked.connect(self._stop_bridge)
+        bridge_actions.addWidget(self.bridge_button)
+        bridge_actions.addWidget(self.bridge_stop_button)
+        bridge_layout.addLayout(bridge_actions)
+        self.bridge_status_label = QLabel("Select a session and a dedicated adapter.")
+        self.bridge_status_label.setObjectName("muted")
+        self.bridge_status_label.setWordWrap(True)
+        bridge_layout.addWidget(self.bridge_status_label, 1)
+        outer.addWidget(bridge_panel)
+        self._refresh_adapters()
 
         panels = QHBoxLayout()
         panels.setSpacing(16)
@@ -163,6 +205,9 @@ class CustomPlayPage(QWidget):
         host_copy = QLabel("Start the lobby service on this PC and share the generated code with your friends.")
         host_copy.setObjectName("muted")
         host_copy.setWordWrap(True)
+        host_address_label = QLabel("PUBLIC IPv4 / DNS ADDRESS")
+        self.advertised_address = QLineEdit(detect_lan_ip())
+        self.advertised_address.setPlaceholderText("Public IP for remote friends; LAN IP for local testing")
         self.name_input = QLineEdit("Player")
         self.name_input.setPlaceholderText("Your player name")
         self.code_display = QLabel("INKLINK CODE APPEARS HERE")
@@ -182,6 +227,8 @@ class CustomPlayPage(QWidget):
         host_layout.addWidget(host_label)
         host_layout.addWidget(host_title)
         host_layout.addWidget(host_copy)
+        host_layout.addWidget(host_address_label)
+        host_layout.addWidget(self.advertised_address)
         host_layout.addWidget(self.name_input)
         host_layout.addSpacing(6)
         host_layout.addWidget(QLabel("YOUR SESSION CODE"))
@@ -249,17 +296,43 @@ class CustomPlayPage(QWidget):
         if self.server:
             return
         name = self.name_input.text().strip() or "Host"
-        server = SessionServer(
-            name,
-            on_players=lambda players: self.signals.players.emit(players),
-            on_error=lambda message: self.signals.error.emit(message),
-        )
+        try:
+            server = SessionServer(
+                name,
+                on_players=lambda players: self.signals.players.emit(players),
+                on_error=lambda message: self.signals.error.emit(message),
+                advertised_host=self.advertised_address.text().strip(),
+            )
+        except ValueError as exc:
+            QMessageBox.warning(self, "Invalid host address", str(exc))
+            return
         try:
             server.start()
         except OSError as exc:
             QMessageBox.warning(self, "Could not host", f"Could not open TCP port 47620.\n\n{exc}")
             return
+        relay = BridgeRelay(
+            server.token,
+            host="0.0.0.0",
+            port=server.bridge_port,
+            on_status=lambda message: self.signals.bridge_status.emit(message),
+        )
+        try:
+            relay.start()
+        except OSError as exc:
+            server.stop()
+            QMessageBox.warning(
+                self,
+                "Could not start packet relay",
+                f"Could not open UDP port {server.bridge_port}.\n\n{exc}",
+            )
+            return
         self.server = server
+        self.bridge_relay = relay
+        # The host connects to its own local relay. Remote players use the advertised address in the code.
+        self._bridge_target = ("127.0.0.1", server.bridge_port, server.token)
+        self.bridge_button.setEnabled(True)
+        self.bridge_status_label.setText("Lobby and UDP relay ready. Select the Switch-facing adapter.")
         self.code_display.setText(server.code)
         self.copy_button.setEnabled(True)
         self.host_button.setEnabled(False)
@@ -289,6 +362,7 @@ class CustomPlayPage(QWidget):
             QMessageBox.warning(self, "Invalid code", str(exc))
             return
         self.client = client
+        self._bridge_target = (client.host, client.bridge_port, client.token)
         self.join_button.setEnabled(False)
         self._set_status("CONNECTING…")
         client.start()
@@ -300,12 +374,17 @@ class CustomPlayPage(QWidget):
         self.players_count.setText(f"{info.get('players', 1)} / 8")
         self.players_list.clear()
         self.players_list.addItem("Connected to host lobby")
-        self.players_list.addItem("Game traffic tunnel: not configured")
+        self.players_list.addItem("Packet bridge: ready to start")
+        self.bridge_button.setEnabled(True)
+        self.bridge_status_label.setText("Lobby connected. Select the Switch-facing adapter and start the bridge.")
 
     def _leave(self) -> None:
+        self._stop_bridge()
         if self.client:
             self.client.stop()
             self.client = None
+        self._bridge_target = None
+        self.bridge_button.setEnabled(False)
         self.join_button.setEnabled(True)
         self.leave_button.setEnabled(False)
         self._set_status("NOT CONNECTED")
@@ -317,14 +396,78 @@ class CustomPlayPage(QWidget):
         self._set_status("CONNECTION CLOSED")
 
     def _stop(self) -> None:
+        self._stop_bridge()
+        if self.bridge_relay:
+            self.bridge_relay.stop()
+            self.bridge_relay = None
         if self.server:
             self.server.stop()
             self.server = None
+        self._bridge_target = None
+        self.bridge_button.setEnabled(False)
         self.host_button.setEnabled(True)
         self.stop_button.setEnabled(False)
         self.copy_button.setEnabled(False)
         self.code_display.setText("INKLINK CODE APPEARS HERE")
         self._set_status("NOT CONNECTED")
+
+    def _refresh_adapters(self) -> None:
+        self.adapter_combo.clear()
+        try:
+            interfaces = list_capture_interfaces()
+        except RuntimeError as exc:
+            self.bridge_status_label.setText(str(exc))
+            self.bridge_button.setEnabled(False)
+            return
+        for interface in interfaces:
+            self.adapter_combo.addItem(interface, interface)
+        self.bridge_status_label.setText(
+            "Use a separate Ethernet adapter connected directly to the Switch. Npcap may require administrator rights."
+        )
+        self.bridge_button.setEnabled(self._bridge_target is not None)
+
+    def _start_bridge(self) -> None:
+        if self.bridge_peer:
+            return
+        if not self._bridge_target:
+            QMessageBox.information(self, "No active session", "Host or join a lobby before starting the packet bridge.")
+            return
+        interface = self.adapter_combo.currentData()
+        if not interface:
+            QMessageBox.warning(self, "No adapter selected", "Select the dedicated Switch-facing Ethernet adapter.")
+            return
+        host, port, token = self._bridge_target
+        name = self.name_input.text().strip() if self.server else self.join_name.text().strip()
+        peer = BridgePeer(
+            host,
+            port,
+            token,
+            str(interface),
+            name,
+            on_status=lambda message: self.signals.bridge_status.emit(message),
+            on_error=lambda message: self.signals.error.emit(message),
+        )
+        self.bridge_peer = peer
+        self.bridge_button.setEnabled(False)
+        self.bridge_stop_button.setEnabled(True)
+        self.bridge_status_label.setText("Connecting to encrypted relay…")
+        peer.start()
+
+    def _stop_bridge(self) -> None:
+        if self.bridge_peer:
+            self.bridge_peer.stop()
+            self.bridge_peer = None
+        self.bridge_stop_button.setEnabled(False)
+        self.bridge_button.setEnabled(self._bridge_target is not None)
+        self.bridge_status_label.setText("Packet bridge stopped.")
+
+    def _set_bridge_status(self, message: str) -> None:
+        self.bridge_status_label.setText(message)
+        if "active" in message.lower():
+            self.bridge_stop_button.setEnabled(True)
+        elif "stopped" in message.lower():
+            self.bridge_stop_button.setEnabled(False)
+            self.bridge_button.setEnabled(self._bridge_target is not None)
 
     def _show_players(self, players: list[Player]) -> None:
         self.players_list.clear()
