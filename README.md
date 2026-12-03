@@ -1,29 +1,47 @@
 # InkLink
 
-InkLink is a Windows-friendly PySide6 desktop client prototype with two main areas:
+InkLink is an unofficial Splatoon community PC client with two main areas:
 
-- **Custom Play** — create/join a small PC lobby using a shareable session code.
-- **Lorebook** — browse online Splatoon lore collections, with image previews and links back to the original Inkipedia pages.
+- **Custom Play** — host or join a private PC-coordinated LAN session.
+- **Lorebook** — browse source-linked Splatoon lore collections with online previews.
 
-## Current scope
+## Current release target
 
-The Custom Play implementation currently provides a **lobby control channel**: it starts a TCP listener, generates a code containing the host's LAN address and access token, and lets other InkLink PCs join that lobby. It does **not** yet tunnel Splatoon game packets or modify/connect to a Switch game. A code containing a private LAN address only works when PCs share the same LAN or are connected through a suitable private network/VPN. Playing between separate home networks will need a relay/transport layer and game-protocol integration, which are deliberately not faked by this prototype.
+**0.2.0 – encrypted LAN bridge prototype**
 
-The Lorebook fetches collection headings and image previews from Inkipedia at runtime. It does not bundle wiki images or reproduce full chat transcripts / log texts in the repository. Each entry links to its source page. Inkipedia pages may be incomplete or change their structure; unavailable images are shown as placeholders.
+The application now contains an authenticated UDP relay and a Windows packet-capture client. Each client captures only ARP and UDP frames from one explicitly selected network adapter, encrypts the unchanged Ethernet frame with AES-GCM, and sends it through the host's relay. The receiving client injects the original frame onto its selected adapter. The tunnel does not rewrite, emulate, or patch Splatoon packets.
 
-## Collections
+This is a **transport prototype**, not a verified Splatoon 3 online/LAN solution. It has not yet been validated with two Switch consoles. Please test only on a dedicated Switch-facing adapter and an isolated test network.
+
+## Network requirements and limitations
+
+- Windows 10/11, Python 3.10+ for source runs.
+- Npcap installed on each PC; packet capture/injection may require running InkLink as administrator.
+- Each PC needs a dedicated Ethernet adapter connected to its local Switch (a spare built-in port or USB Ethernet adapter). Keep the PC's normal internet connection on a separate adapter, such as Wi-Fi.
+- The Switch-side network must be isolated from the household LAN. Do not select your everyday home-network adapter: the tunnel forwards ARP and UDP from the selected adapter to all peers in the private session.
+- The Switches must be given unique addresses within the same IP subnet. InkLink does not yet configure Switch network settings or provide DHCP.
+- For remote friends, the host router must forward **TCP 47620** and **UDP 47621** to the host PC. Enter the host's public IPv4 address or DNS name in the host-address field before creating the session. For same-LAN testing, the detected private address is suitable.
+- The host must be reachable from the internet. CGNAT, restrictive firewalls, and some ISP routers can prevent inbound connections. In that case a separate hosted relay service would be needed; GitHub Pages does not provide one.
+- The current relay is a star topology with the host PC as relay. It has no voice chat or matchmaking service.
+
+The LAN discovery reference documents UDP broadcast discovery (including port 35000 for later protocol versions) and session-control broadcasts on UDP ports 49152–49155. InkLink currently forwards ARP and all UDP frames on the dedicated adapter because later peer/game traffic may use additional UDP ports. It does not forward TCP frames. See the [LAN Protocol reference](https://github.com/kinnay/NintendoClients/wiki/LAN-Protocol) and Nintendo's [Splatoon 3 LAN Play setup](https://en-americas-support.nintendo.com/app/answers/detail/a_id/59460/).
+
+**Do not connect a normal home LAN adapter to the bridge.** Use a direct Switch-to-PC Ethernet link and a separate internet uplink. Do not put unrelated devices on the isolated Switch-side segment.
+
+## Lorebook collections
 
 - Splatoon, Splatoon 2 and Splatoon 3 Sunken Scroll indexes
 - Splatoon Raiders Briny Scroll index
 - Octo Expansion – Marina's chat sessions
 - Splatoon 3 – Alterna Logs
 
-The Raiders index is marked as under construction by Inkipedia, so its entries and previews can change.
+The Lorebook fetches headings and image preview URLs from Inkipedia at runtime. It does not bundle wiki images or reproduce full chat transcripts/log texts in this repository. Each entry links to its source page. Articles may be incomplete or change structure; unavailable images are shown as placeholders.
 
-## Run on Windows
+## Run on Windows from source
 
 1. Install Python 3.10 or newer.
-2. Double-click `run_inklink.bat`, or run these commands:
+2. Install [Npcap](https://npcap.com/) using its installer.
+3. Double-click `run_inklink.bat`, or run:
 
    ```powershell
    py -m venv .venv
@@ -40,9 +58,18 @@ The launcher creates a virtual environment and installs the listed dependencies 
 python -m unittest discover -s tests -v
 ```
 
-## Notes
+## Download
 
-- The host and joining PCs must be able to reach each other on TCP port `47620` for the prototype lobby handshake.
-- Treat session codes like temporary access credentials; share them only with people you trust.
-- The current lobby is a prototype and has no end-to-end encryption.
-- InkLink is an unofficial fan project and is not affiliated with Nintendo or Inkipedia. Splatoon names, game assets and associated rights belong to their respective owners. Images are loaded from Inkipedia's servers, subject to the source site's terms and rights.
+The Windows build is published on the [InkLink website](https://hannonuppi.github.io/InkLink/) and in [GitHub Releases](https://github.com/HannoNuppi/InkLink/releases). Windows builds are generated by GitHub Actions.
+
+## Security and privacy
+
+- Session codes contain a 128-bit random token. Treat them like passwords and share them only with trusted friends.
+- Bridge frames are authenticated and encrypted in transit with AES-GCM.
+- The host relays frames only between authenticated session participants.
+- InkLink does not deliberately inspect or modify Splatoon packet contents.
+- The tunnel is not a general-purpose VPN and is not designed to carry arbitrary TCP traffic.
+- Do not use the bridge with a normal household LAN interface. It can expose local ARP/UDP traffic on the selected interface to every person with the session code.
+- The current control-channel lobby uses a short TCP handshake; the frame tunnel itself uses authenticated encryption.
+
+InkLink is not affiliated with Nintendo or Inkipedia. Splatoon names, game assets and associated rights belong to their respective owners. Images are loaded from Inkipedia's servers, subject to the source site's terms and rights.
